@@ -7,25 +7,33 @@ mod logger;
 mod server;
 
 #[derive(Parser, Debug)]
-#[command(version, about, long_about = None)]
+#[command(version, about, long_about = None, arg_required_else_help = true)]
 struct Args {
     #[arg(short, long, value_delimiter = ',', help = "Add path to watch")]
-    add_path: Vec<String>,
+    add_paths: Option<Vec<String>>,
 
     #[arg(short, long, value_delimiter = ',', help = "Delete path to watch")]
-    del_path: Vec<String>,
+    del_paths: Option<Vec<String>>,
 
-    #[arg(short = 'u', long, help = "Add user for web-server")]
-    user: String,
+    #[arg(short = 'u', long, requires = "password", help = "Add user for web-server")]
+    username: Option<String>,
 
-    #[arg(short = 'p', long, help = "Add password for user web-server")]
-    password: String,
+    #[arg(
+        short = 'p',
+        long,
+        requires = "username",
+        help = "Add password for user web-server"
+    )]
+    password: Option<String>,
 
-    #[arg(short = 'w', long, default_value_t = false, help = "Run with web-server")]
+    #[arg(short = 'w', long, default_value_t = false, help = "Run web-server")]
     web_server: bool,
 
-    #[arg(long, default_value_t = 8080, help = "Port to run web-server on")]
-    port: u16,
+    #[arg(long, help = "Address to run web-server on")]
+    address: Option<String>,
+
+    #[arg(long, help = "Port to run web-server on")]
+    port: Option<u16>,
 
     #[arg(short, long, default_value = "logshare.cfg", help = "Config file path")]
     cfg: String,
@@ -36,32 +44,38 @@ async fn main() -> std::io::Result<()> {
     logger::init_logger().expect("Logger was not initialized!");
 
     let args = Args::parse();
-    let port = args.port;
-    let config_path = args.cfg.clone();
-    let add_paths = args.add_path;
-    let del_paths = args.del_path;
 
-    let (cfg_path, mut config) = config::create_config_if_not_exists(config_path.as_str())?;
+    let (cfg_path, mut config) = config::create_config_if_not_exists(args.cfg.as_str())?;
 
-    if !add_paths.is_empty() {
-        config::add_paths_to_cfg_file(&cfg_path, &mut config, add_paths)?
+    if let Some(add_paths) = args.add_paths {
+        config::add_paths_to_cfg_file(&mut config, add_paths)?
     }
 
-    if !del_paths.is_empty() {
-        config::del_paths_from_cfg_file(&cfg_path, &mut config, del_paths)?
+    if let Some(del_paths) = args.del_paths {
+        config::del_paths_from_cfg_file(&mut config, del_paths)?
     }
 
-    if !args.user.is_empty() && !args.password.is_empty() {
-        let user = config::create_user(args.user, args.password.as_str())?;
-        config.users.push(user);
-        config::write_cfg_file(&cfg_path, &config)?;
+    if let (Some(username), Some(password)) = (args.username, args.password) {
+        let user = config::create_user(username, password.as_str())?;
+        if !config.users.contains(&user) {
+            config.users.push(user);
+        }
     }
+
+    if let (Some(address), Some(port)) = (args.address, args.port) {
+        config.server_address = address;
+        config.server_port = port;
+    }
+
+    config::write_cfg_file(&cfg_path, &config)?;
 
     let log_map = log_processing::make_log_list(&config)?;
 
-    server::start_server(port, config, log_map)
-        .await
-        .expect("Error starting server");
+    if args.web_server {
+        server::start_server(config, log_map)
+            .await
+            .expect("Error starting server");
+    }
 
     Ok(())
 }

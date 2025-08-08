@@ -9,4 +9,4 @@ Uses authentication to prevent unauthorized access.
 
 ## Usage:
 
-logshare -a "/var/log/syslog, /opt/myapp/log" --port 8088 -u user -p password --web-server
+logshare -a "/var/log/syslog, /opt/myapp/log" --address 127.0.0.1 --port 8088 -u user -p password --web-server

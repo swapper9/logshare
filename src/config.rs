@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::path::PathBuf;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct User {
     pub username: String,
     pub password_hash: String,
@@ -11,11 +11,12 @@ pub struct User {
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct Config {
     pub paths: Vec<String>,
+    pub server_address: String,
+    pub server_port: u16,
     pub users: Vec<User>,
 }
 
 pub(crate) fn add_paths_to_cfg_file(
-    cfg_path: &PathBuf,
     config: &mut Config,
     add_paths: Vec<String>,
 ) -> std::io::Result<()> {
@@ -24,18 +25,17 @@ pub(crate) fn add_paths_to_cfg_file(
             config.paths.push(path);
         }
     }
-    Ok(write_cfg_file(cfg_path, config)?)
+    Ok(())
 }
 
 pub(crate) fn del_paths_from_cfg_file(
-    cfg_path: &PathBuf,
     config: &mut Config,
     del_paths: Vec<String>,
 ) -> std::io::Result<()> {
     for path in del_paths {
         config.paths.retain(|p| p != &path);
     }
-    Ok(write_cfg_file(cfg_path, config)?)
+    Ok(())
 }
 
 pub(crate) fn create_config_if_not_exists(path_str: &str) -> std::io::Result<(PathBuf, Config)> {

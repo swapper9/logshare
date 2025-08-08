@@ -23,15 +23,16 @@ struct LogQuery {
 }
 
 pub(crate) async fn start_server(
-    port: u16,
     config: Config,
     initial_log_map: HashMap<String, Vec<PathBuf>>,
 ) -> Result<(), Error> {
     let log_map_data = Arc::new(RwLock::new(initial_log_map));
-    let config_data = Arc::new(config);
+    let config_data = Arc::new(config.clone());
     let log_map_bg = log_map_data.clone();
     let config_data_bg = config_data.clone();
-
+    let address = config.server_address;
+    let port = config.server_port;
+    
     tokio::spawn(async move {
         let mut interval = interval(Duration::from_secs(30));
         loop {
@@ -49,10 +50,10 @@ pub(crate) async fn start_server(
             .service(get_log_content)
             .service(refresh_logs)
     })
-    .bind(format!("127.0.0.1:{port}"))?
+    .bind(format!("{address}:{port}"))?
     .run()
     .await?;
-    info!("Server started on localhost:{port}");
+    info!("Server started on {address}:{port}");
     Ok(())
 }
 
@@ -186,7 +187,6 @@ async fn update_log_map(log_map: &LogMap, config: &Config) {
         Ok(new_log_map) => {
             let mut map = log_map.write().unwrap();
             *map = new_log_map;
-            info!("Log map updated successfully");
         }
         Err(e) => {
             log::error!("Error updating log map: {}", e);
